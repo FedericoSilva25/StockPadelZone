@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Club de Pádel + Exportar PDF</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a2a3a;
+            --accent: #3498db;
+            --danger: #e74c3c;
+            --success: #2ecc71;
+            --bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            border-bottom: 3px solid var(--accent);
+            padding-bottom: 10px;
+        }
+
+        h3 {
+            background: var(--primary);
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 30px;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+
+        th,
+        td {
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #f1f3f5;
+        }
+
+        input[type="number"] {
+            width: 60px;
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        .bajo-stock {
+            color: var(--danger);
+            font-weight: bold;
+        }
+
+        .ok-stock {
+            color: var(--success);
+            font-weight: bold;
+        }
+
+        .panel-botones {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            transition: 0.2s;
+            font-weight: bold;
+        }
+
+        .btn-guardar {
+            background: var(--success);
+        }
+
+        .btn-pdf {
+            background: var(--accent);
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+
+        /* Estilos específicos para el PDF */
+        #pdf-content {
+            display: none;
+            padding: 20px;
+        }
+
+        .pdf-only {
+            display: block !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container" id="main-app">
+        <h1>🎾 Control de Stock & Pedidos</h1>
+        <div id="tablas-container"></div>
+    </div>
+
+    <div id="pdf-content">
+        <h2 style="text-align: center; color: #1a2a3a;">📝 Lista de Pedido - Club de Pádel</h2>
+        <p id="fecha-pdf" style="text-align: center;"></p>
+        <hr>
+        <div id="lista-pedido-pdf"></div>
+    </div>
+
+    <div class="panel-botones">
+        <button class="btn btn-pdf" onclick="exportarPDF()">📄 Generar Lista PDF</button>
+        <button class="btn btn-guardar" onclick="guardarDatos()">💾 Guardar Stock</button>
+    </div>
+
+    <script>
+        const inventario = {
+            "LIMPIEZA": { "Servilletas": 15, "Intercaladas": 10, "Papel Higienico": 24, "Bolsas de consorcio": 10, "Lavandina": 5, "Perfumina": 4, "Esponja": 6, "Rejilla": 6, "Detergente": 5, "Desengrasante": 4, "Alcohol": 6, "Jabon para la ropa": 3, "Shampoo": 10, "Acondicionador": 10, "Jabon liquido": 8, "Limpiavidrio": 3, "Guantes negros": 4, "Trapo de piso": 6, "Mopa": 2, "Escoba": 2, "Palita": 2, "Escurridor": 2 },
+            "HIELO": { "Hielo Bolsa 10kg": 10, "Hielo común": 20, "Hielo 2.8kg": 15 },
+            "COPETIN": { "Mani": 20, "Papas fritas": 20 },
+            "GASEOSAS": { "COCA COLA ORIG VIDRIO": 24, "COCA COLA CERO VIDRIO": 12, "SPRITE VIDRIO": 12, "FANTA VIDRIO": 12, "COCA COLA ORGI 1.5L": 18, "COCA COLA CERO 1.5L": 12, "AGUA MINERAL 500CM3": 48, "SODA": 20, "JUGO CEPITA": 15 },
+            "CERVEZAS": { "IMPERIAL RUBIA": 24, "IMPERIAL ROJA": 12, "HEINEKEN BOTELLA": 24, "LATA HEINEKEN": 48, "LATA IPA": 24 },
+            "VINOS Y DESTILADOS": { "VINO ENCUENTRO": 6, "VINO RUTINI": 4, "FERNET 750ML": 12, "GIN BEEFEATER": 3, "APEROL": 4, "CAMPARI": 4 },
+            "GALLETAS Y ALFAJORES": { "ALFAJOR MAICENA": 12, "ALFAJOR BLOCK": 15, "ALFAJOR AGUILA": 15, "TURRON": 30, "PEPAS ARCOR": 10 },
+            "HELADOS": { "CONO COFLER BLOCK": 10, "CONO BON O BON": 10, "HEL. POTE BOMBONCITOS": 12, "PALITO BOMBON": 20 }
+            // Agrega más productos aquí siguiendo el mismo formato
+        };
+
+        function generarTablas() {
+            const container = document.getElementById('tablas-container');
+            const datosGuardados = JSON.parse(localStorage.getItem('stockPadel_v3')) || {};
+
+            for (let cat in inventario) {
+                let html = `<h3>${cat}</h3><table><thead><tr><th>Producto</th><th>Mín.</th><th>Actual</th><th>Estado</th></tr></thead><tbody>`;
+                for (let prod in inventario[cat]) {
+                    const min = inventario[cat][prod];
+                    const val = datosGuardados[prod] || 0;
+                    const safeId = btoa(prod).replace(/=/g, '');
+                    html += `<tr><td>${prod}</td><td>${min}</td><td><input type="number" id="in_${safeId}" value="${val}" oninput="evaluar('${safeId}', ${min})"></td><td id="st_${safeId}">-</td></tr>`;
+                }
+                html += `</tbody></table>`;
+                container.innerHTML += html;
+            }
+            for (let cat in inventario) { for (let prod in inventario[cat]) { evaluar(btoa(prod).replace(/=/g, ''), inventario[cat][prod]); } }
+        }
+
+        function evaluar(id, min) {
+            const act = parseInt(document.getElementById(`in_${id}`).value) || 0;
+            const st = document.getElementById(`st_${id}`);
+            if (act < min) { st.innerHTML = `<span class="bajo-stock">FALTAN ${min - act}</span>`; }
+            else { st.innerHTML = `<span class="ok-stock">OK</span>`; }
+        }
+
+        function guardarDatos() {
+            const datos = {};
+            for (let cat in inventario) {
+                for (let prod in inventario[cat]) {
+                    const id = btoa(prod).replace(/=/g, '');
+                    datos[prod] = document.getElementById(`in_${id}`).value;
+                }
+            }
+            localStorage.setItem('stockPadel_v3', JSON.stringify(datos));
+            alert("✅ Datos guardados en el navegador.");
+        }
+
+        function exportarPDF() {
+            const listaPDF = document.getElementById('lista-pedido-pdf');
+            const fecha = document.getElementById('fecha-pdf');
+            fecha.innerText = "Fecha: " + new Date().toLocaleDateString();
+            listaPDF.innerHTML = ""; // Limpiar contenido previo
+
+            let hayFaltantes = false;
+
+            for (let cat in inventario) {
+                let tablaCat = `<p><strong>${cat}</strong></p><ul>`;
+                let itemsCat = "";
+                for (let prod in inventario[cat]) {
+                    const min = inventario[cat][prod];
+                    const id = btoa(prod).replace(/=/g, '');
+                    const act = parseInt(document.getElementById(`in_${id}`).value) || 0;
+                    if (act < min) {
+                        itemsCat += `<li>${prod}: Pedir <strong>${min - act}</strong> unidades</li>`;
+                        hayFaltantes = true;
+                    }
+                }
+                if (itemsCat !== "") {
+                    listaPDF.innerHTML += tablaCat + itemsCat + "</ul>";
+                }
+            }
+
+            if (!hayFaltantes) {
+                alert("¡No hay nada que pedir! Todo el stock está OK.");
+                return;
+            }
+
+            const element = document.getElementById('pdf-content');
+            element.classList.add('pdf-only');
+
+            const opt = {
+                margin: 1,
+                filename: `Pedido_Padel_${new Date().toLocaleDateString()}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                element.classList.remove('pdf-only');
+            });
+        }
+
+        window.onload = generarTablas;
+    </script>
+</body>
+
+</html>
